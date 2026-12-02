@@ -11,3 +11,5 @@ eval/.cache/
 eval/results/
 coverage/
 .vscode/
+deploy/aws/*.env
+deploy/aws/.env

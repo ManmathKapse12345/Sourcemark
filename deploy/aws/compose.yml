@@ -1,0 +1,47 @@
+# Production stack for one EC2 instance: Caddy (HTTPS) -> Express API -> FastAPI analysis service.
+# The database is Amazon RDS for PostgreSQL; its URL is in api.env and analysis.env (not committed).
+# Only Caddy publishes ports. The analysis service is reachable only on this Docker network.
+#
+#   cd deploy/aws && docker compose up -d --build
+services:
+  analysis:
+    build: ../../services/analysis
+    env_file: analysis.env
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    env_file: api.env
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      ANALYSIS_URL: http://analysis:8000
+    restart: unless-stopped
+    depends_on:
+      - analysis
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/aws/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  caddy_data:
+  caddy_config:
